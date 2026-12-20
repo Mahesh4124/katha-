@@ -1,0 +1,219 @@
+/* Reader: the words, the light, and controls that step back. */
+.kr-title {
+  font-size: 1.05rem;
+  color: #fff2e2;
+  text-shadow: 0 2px 12px rgba(3, 6, 22, 0.8);
+  opacity: 0.9;
+}
+.kr-notes {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #f4dbb4;
+}
+.kr-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--ember);
+  color: #251d24;
+  font: 700 0.62rem/18px var(--font-ui);
+  animation: kr-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes kr-pop {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* The page title is the only heading on the page. */
+.katha-reading-page-heading h1 {
+  margin-top: 4px;
+}
+
+/* Player: one slim bar */
+.kr-player {
+  border-radius: 26px !important;
+  padding: 6px 10px 8px !important;
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background 0.8s ease;
+}
+.kr-player.is-quiet {
+  opacity: 0.14;
+  transform: translateY(6px);
+}
+.kr-player.is-quiet:hover,
+.kr-player.is-quiet:focus-within {
+  opacity: 1;
+  transform: none;
+}
+.kr-seek {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: calc(100% - 20px);
+  margin: 6px auto 4px;
+  height: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+.kr-seek::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    #f3cf9e 0,
+    #f3cf9e var(--p, 0%),
+    rgba(255, 255, 255, 0.18) var(--p, 0%)
+  );
+}
+.kr-seek::-moz-range-track {
+  height: 2px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.kr-seek::-moz-range-progress {
+  height: 2px;
+  background: #f3cf9e;
+}
+.kr-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff1dc;
+  box-shadow: 0 0 10px rgba(255, 210, 140, 0.9);
+}
+.kr-seek::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff1dc;
+}
+.kr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.kr-btn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--foreground);
+  transition:
+    background 0.3s,
+    color 0.3s,
+    transform 0.2s;
+}
+.kr-btn:active {
+  transform: scale(0.9);
+  background: var(--accent);
+}
+.kr-btn.is-on {
+  background: var(--foreground);
+  color: var(--background);
+}
+.kr-btn:disabled {
+  opacity: 0.35;
+}
+.kr-play {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+/* Turning the voice on sends one ripple outward: sound has entered the room. */
+.kr-voice.is-on {
+  animation: kr-voice-on 1.2s ease-out 1;
+}
+@keyframes kr-voice-on {
+  from {
+    box-shadow: 0 0 0 0 rgba(255, 230, 190, 0.7);
+  }
+  to {
+    box-shadow: 0 0 0 16px rgba(255, 230, 190, 0);
+  }
+}
+.kr-status {
+  margin-top: 2px;
+  text-align: center;
+  font: 500 0.66rem var(--font-ui);
+  letter-spacing: 0.12em;
+  color: #f3d7b9;
+  opacity: 0.8;
+}
+.kr-settings {
+  display: grid;
+  gap: 12px;
+  margin: 6px 2px 8px;
+  padding: 10px 4px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Tools rise from beneath the page only when words are chosen. */
+.katha-annotation-toolbar {
+  animation: kr-tools-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes kr-tools-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+}
+.kr-tool-done svg {
+  color: #f5e5dd !important;
+}
+[data-mode="light"] .kr-title {
+  color: #2b1d16;
+  text-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kr-count,
+  .kr-voice.is-on,
+  .katha-annotation-toolbar {
+    animation: none;
+  }
+  .kr-player {
+    transition: none;
+  }
+}
+
+/* On phones the tools are icons; their names stay for screen readers and long-press titles. */
+@media (max-width: 480px) {
+  .katha-annotation-toolbar {
+    padding: 5px;
+    justify-content: space-between;
+  }
+  .katha-annotation-toolbar > button {
+    min-width: 38px;
+    min-height: 44px;
+    padding: 4px;
+    border-right: 0;
+  }
+  .katha-annotation-toolbar > button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .kr-tool-done {
+    border-right: 1px solid rgba(253, 222, 192, 0.25) !important;
+    margin-right: 2px;
+  }
+}

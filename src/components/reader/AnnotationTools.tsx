@@ -29,18 +29,22 @@ export function AnnotationToolbar({
   onComment,
   onSketch,
   onDiagram,
-  onNotes,
+  onDismiss,
 }: {
+  onDismiss: () => void;
   selection: TextAnchor | null;
   onStyle: (kind: "bold" | "italic" | "highlight") => void;
   onErase: () => void;
   onComment: () => void;
   onSketch: (kind: "draw" | "sketch") => void;
   onDiagram: () => void;
-  onNotes: () => void;
 }) {
   return (
     <div className="katha-annotation-toolbar" role="toolbar" aria-label="Reading annotations">
+      <button onClick={onDismiss} title="Done" className="kr-tool-done">
+        <X size={19} />
+        <span>Done</span>
+      </button>
       <button onClick={() => onStyle("bold")} title="Mark selected words bold">
         <Bold size={19} />
         <span>Bold</span>
@@ -73,12 +77,8 @@ export function AnnotationToolbar({
         <Network size={19} />
         <span>Diagram</span>
       </button>
-      <button onClick={onNotes} title="Show parallel notes">
-        <BookOpen size={19} />
-        <span>Notes</span>
-      </button>
-      <span className="katha-annotation-selection" aria-live="polite">
-        {selection ? "Text selected" : "Tap text to mark"}
+      <span className="sr-only" aria-live="polite">
+        {selection ? "Selected: " + selection.quote : ""}
       </span>
     </div>
   );

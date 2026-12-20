@@ -119,7 +119,7 @@ describe("mock threat text is rendered as inert text", () => {
         onSave={onSave}
       />,
     );
-    fireEvent.click(screen.getByText("Add text"));
+    fireEvent.click(screen.getByRole("button", { name: "Add text" }));
     fireEvent.change(screen.getByPlaceholderText(/Paste a passage/), {
       target: { value: "a".repeat(MAX_TEXT_CHARS + 1) },
     });
@@ -143,7 +143,7 @@ describe("mock threat text is rendered as inert text", () => {
         onSave={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByText("Add text"));
+    fireEvent.click(screen.getByRole("button", { name: "Add text" }));
     const input = document.querySelector("input[type=file]") as HTMLInputElement;
     const exe = new File(["MZ fake inert bytes"], "free-gift.txt.exe", {
       type: "application/x-msdownload",

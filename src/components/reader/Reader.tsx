@@ -8,6 +8,7 @@ import {
   SkipForward,
   SlidersHorizontal,
   Minus,
+  NotebookPen,
   Plus,
   RotateCcw,
   Volume2,
@@ -149,6 +150,30 @@ export function Reader({
   const [drawingMode, setDrawingMode] = useState<"draw" | "sketch" | null>(null);
   const [diagramOpen, setDiagramOpen] = useState(false);
   const [annotationError, setAnnotationError] = useState<string | null>(null);
+  // While listening, the controls step back so only the words and the light remain.
+  const [quiet, setQuiet] = useState(false);
+  const quietTimer = useRef(0);
+  const wake = useCallback(() => {
+    setQuiet(false);
+    window.clearTimeout(quietTimer.current);
+    quietTimer.current = window.setTimeout(() => setQuiet(true), 3500);
+  }, []);
+  useEffect(() => {
+    if (!playing || panel || anchor) {
+      window.clearTimeout(quietTimer.current);
+      setQuiet(false);
+      return;
+    }
+    wake();
+    const onAny = () => wake();
+    window.addEventListener("pointerdown", onAny);
+    window.addEventListener("keydown", onAny);
+    return () => {
+      window.removeEventListener("pointerdown", onAny);
+      window.removeEventListener("keydown", onAny);
+      window.clearTimeout(quietTimer.current);
+    };
+  }, [playing, panel, anchor, wake]);
   const marks = useMemo<WordMarks>(() => {
     const result: WordMarks = new Map();
     for (const note of annotations) {
@@ -383,6 +408,7 @@ export function Reader({
       captureSelection();
       return;
     }
+    setAnchor(null);
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-w]");
     if (!el) return;
     const tok = doc.tokens[Number(el.dataset.w)];
@@ -429,16 +455,15 @@ export function Reader({
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <div className="glass min-w-0 flex-1 rounded-full px-4 py-2">
-          <div className="kicker text-[0.58rem] text-muted-foreground">Katha</div>
-          <div className="truncate font-display text-base leading-tight">{book.title}</div>
-        </div>
+        <div className="kr-title min-w-0 flex-1 truncate font-display">{book.title}</div>
         <button
-          className="katha-reader-notes-button"
+          className="kr-notes glass btn-quiet"
           onClick={() => setNotesOpen(!notesOpen)}
           aria-expanded={notesOpen}
+          aria-label={"Parallel notes · " + annotations.length}
         >
-          Parallel notes · {annotations.length}
+          <NotebookPen className="h-4 w-4" />
+          {annotations.length > 0 && <span className="kr-count">{annotations.length}</span>}
         </button>
       </header>
 
@@ -453,13 +478,7 @@ export function Reader({
           className="ink-panel katha-reading-page mx-auto max-w-[46rem] rounded-[1.75rem] [overflow-wrap:anywhere] px-6 py-8 sm:px-10 sm:py-12"
           style={{ ["--fs" as string]: prefs.fontScale }}
         >
-          {book.demo && (
-            <p className="kicker mb-6 text-primary">
-              Silent demo · no real audio · tap any sentence
-            </p>
-          )}
           <div className="katha-reading-page-heading">
-            <span>YOUR LIVING BOOK</span>
             <h1>{book.title}</h1>
             <div className="katha-page-ornament" aria-hidden="true">
               ✦
@@ -506,10 +525,6 @@ export function Reader({
             </div>
           </div>
         </article>
-        <p className="katha-reading-help">
-          Select a passage to mark it, then use the tools below. Notes and sketches are saved
-          alongside your book.
-        </p>
       </div>
 
       <ParallelNotes
@@ -532,44 +547,38 @@ export function Reader({
         ref={controlsRef}
         className="absolute inset-x-0 bottom-0 z-20 max-h-[calc(100dvh-5rem)] overflow-y-auto px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
-        <AnnotationToolbar
-          selection={anchor}
-          onStyle={mark}
-          onErase={eraseMarks}
-          onComment={() => {
-            setNotesOpen(true);
-            setCommentSignal((n) => n + 1);
-          }}
-          onSketch={(mode) => setDrawingMode(mode)}
-          onDiagram={() => setDiagramOpen(true)}
-          onNotes={() => setNotesOpen((s) => !s)}
-        />
+        {anchor && (
+          <AnnotationToolbar
+            onDismiss={() => {
+              setAnchor(null);
+              window.getSelection()?.removeAllRanges();
+            }}
+            selection={anchor}
+            onStyle={mark}
+            onErase={eraseMarks}
+            onComment={() => {
+              setNotesOpen(true);
+              setCommentSignal((n) => n + 1);
+            }}
+            onSketch={(mode) => setDrawingMode(mode)}
+            onDiagram={() => setDiagramOpen(true)}
+          />
+        )}
         {annotationError && (
           <p role="alert" className="katha-annotation-error">
             {annotationError}
           </p>
         )}
-        <div className="ink-panel katha-player-panel mx-auto max-w-[46rem] rounded-[1.5rem] p-3">
-          <div className="katha-listen-mode" role="group" aria-label="How to read">
-            <button
-              aria-pressed={!voiceOn}
-              onClick={() => set({ voice: false })}
-              className={!voiceOn ? "is-on" : ""}
-            >
-              <VolumeX size={14} /> Silent guide
-            </button>
-            <button
-              aria-pressed={voiceOn}
-              disabled={!canSpeak}
-              onClick={() => set({ voice: true })}
-              className={voiceOn ? "is-on" : ""}
-              title={canSpeak ? "Read aloud with this device's own voice" : undefined}
-            >
-              <Volume2 size={14} /> Read aloud
-            </button>
-          </div>
+        <div
+          className={
+            "ink-panel katha-player-panel kr-player mx-auto max-w-[46rem]" +
+            (quiet ? " is-quiet" : "")
+          }
+          onPointerDown={wake}
+          onFocus={wake}
+        >
           {panel && (
-            <div className="rise-in mb-3 space-y-4 border-b border-border px-1 pb-4 text-sm">
+            <div className="rise-in kr-settings text-sm">
               <Row label="World">
                 {(Object.keys(THEMES) as ThemeId[]).map((id) => (
                   <Chip key={id} on={prefs.theme === id} onClick={() => set({ theme: id })}>
@@ -626,58 +635,53 @@ export function Reader({
                   className="flex-1"
                   aria-label="Motion intensity"
                 />
-              </Row>
-              <Row label="Calm">
                 <Chip
                   on={prefs.reduceMotion}
                   onClick={() => set({ reduceMotion: !prefs.reduceMotion })}
                 >
-                  {prefs.reduceMotion ? "Reduced motion on" : "Reduce motion"}
+                  Reduce motion
                 </Chip>
               </Row>
-              <p className="text-xs text-muted-foreground">
-                Read aloud uses the voice already installed on this device: free, offline and
-                private. A neural voice is not connected yet.
-              </p>
+              <Row label="Loop">
+                <Chip on={repeat} onClick={() => setRepeat(!repeat)}>
+                  <Repeat className="inline h-3.5 w-3.5" aria-label="Repeat" />
+                </Chip>
+              </Row>
             </div>
           )}
-          <div className="flex items-center gap-2 px-1">
-            <span className="w-9 text-[0.7rem] tabular-nums text-muted-foreground">{fmt(t)}</span>
-            <input
-              type="range"
-              min={0}
-              max={1000}
-              value={Math.min(1000, (t / doc.total) * 1000) || 0}
-              onChange={(e) => {
-                clock.seek((+e.target.value / 1000) * doc.total);
-                setT(clock.t);
-              }}
-              className="h-1 flex-1"
-              aria-label="Seek"
-            />
-            <span className="w-9 text-right text-[0.7rem] tabular-nums text-muted-foreground">
-              {fmt(doc.total / prefs.rate)}
-            </span>
-          </div>
-          <div className="mt-2 flex items-center justify-between">
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            value={Math.min(1000, (t / doc.total) * 1000) || 0}
+            onChange={(e) => {
+              clock.seek((+e.target.value / 1000) * doc.total);
+              setT(clock.t);
+            }}
+            className="kr-seek"
+            aria-label="Seek"
+            style={{ ["--p" as string]: Math.min(100, (t / doc.total) * 100 || 0) + "%" }}
+          />
+          <div className="kr-row">
             <button
               aria-label="Reading settings"
+              aria-expanded={panel}
               onClick={() => setPanel(!panel)}
-              className={`grid h-10 w-10 place-items-center rounded-full ${panel ? "chip-on" : "btn-quiet"}`}
+              className={"kr-btn" + (panel ? " is-on" : "")}
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>
             <button
               aria-label={voiceOn ? "Say this phrase again" : "Read this sentence again"}
               onClick={again}
-              className="btn-quiet grid h-10 w-10 place-items-center rounded-full"
+              className="kr-btn"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
             <button
               aria-label={voiceOn ? "Previous phrase" : "Previous sentence"}
               onClick={() => goSentence(-1)}
-              className="btn-quiet grid h-10 w-10 place-items-center rounded-full"
+              className="kr-btn"
             >
               <SkipBack className="h-4 w-4" />
             </button>
@@ -686,35 +690,31 @@ export function Reader({
                 playing ? "Pause" : voiceOn ? "Start reading aloud" : "Play silent preview"
               }
               onClick={playing ? pause : play}
-              className="btn-ember grid h-14 w-14 place-items-center rounded-full"
+              className="btn-ember kr-play"
             >
               {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
             </button>
             <button
               aria-label={voiceOn ? "Next phrase" : "Next sentence"}
               onClick={() => goSentence(1)}
-              className="btn-quiet grid h-10 w-10 place-items-center rounded-full"
+              className="kr-btn"
             >
               <SkipForward className="h-4 w-4" />
             </button>
             <button
-              aria-label="Repeat"
-              aria-pressed={repeat}
-              onClick={() => setRepeat(!repeat)}
-              className={`grid h-10 w-10 place-items-center rounded-full ${repeat ? "chip-on" : "btn-quiet"}`}
+              aria-label="Read aloud"
+              aria-pressed={voiceOn}
+              disabled={!canSpeak}
+              title={canSpeak ? "Read aloud with this device's voice" : "No voice on this device"}
+              onClick={() => set({ voice: !voiceOn })}
+              className={"kr-btn kr-voice" + (voiceOn ? " is-on" : "")}
             >
-              <Repeat className="h-4 w-4" />
+              {voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
           </div>
-          <p
-            className="kicker katha-listen-status mt-2 text-center text-[0.55rem] text-muted-foreground"
-            aria-live="polite"
-          >
-            {listenStatus(voiceOn, playing, narration.precision)}
-          </p>
-          {voiceOn && narration.notice && (
-            <p className="katha-listen-notice" role="status">
-              {narration.notice}
+          {voiceOn && (playing || narration.notice) && (
+            <p className="kr-status" aria-live="polite">
+              {narration.notice || listenStatus(narration.precision)}
             </p>
           )}
         </div>
@@ -743,13 +743,11 @@ export function Reader({
 }
 
 /** Says exactly how closely the light follows the sound, never more. */
-function listenStatus(voice: boolean, playing: boolean, precision: Precision | null) {
-  if (!voice) return "Silent guide · no audio";
-  if (!playing || !precision) return "Read aloud · on-device voice · tap play";
-  if (precision === "word") return "Reading aloud · light follows each spoken word";
-  if (precision === "phrase")
-    return "Reading aloud · light follows each spoken phrase · word timing estimated";
-  return "No voice for this script · light moves silently";
+function listenStatus(precision: Precision | null) {
+  if (precision === "word") return "voice · word by word";
+  if (precision === "phrase") return "voice · phrase by phrase";
+  if (precision === "silent") return "no voice for this script";
+  return "voice";
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {

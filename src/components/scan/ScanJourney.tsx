@@ -117,40 +117,33 @@ export function ScanJourney({ reduceMotion }: { reduceMotion: boolean }) {
         <a href="/" className="katha-round" aria-label="Back to Katha">
           <ArrowLeft size={18} />
         </a>
-        <div>
-          <span className="katha-overline">ADD FROM A PAGE</span>
-          <h1>Bring a page in</h1>
-        </div>
+        <h1>From a page</h1>
       </header>
       <p className="katha-scan__honest" role="note">
-        Design preview · sample page · no text recognition runs yet
+        Preview · sample page
       </p>
 
       {phase === "choose" && (
         <section className="katha-scan__choose rise-in" aria-label="Choose a source">
-          <p>
-            Photograph a printed page, and Katha will turn it into text you can read, hear and mark.
-            Anything it is unsure of is shown to you, never silently guessed.
-          </p>
           <button className="katha-scan__source" onClick={() => setPhase("place")}>
             <Camera size={22} />
             <span>
-              <strong>Use the sample page</strong>
-              <small>Gītā 2.47 in Devanagari, with a transliteration line</small>
+              <strong>Sample page</strong>
+              <small>Gītā 2.47</small>
             </span>
           </button>
           <div className="katha-scan__source is-later" aria-disabled="true">
             <ImageIcon size={22} />
             <span>
-              <strong>Photo from your gallery</strong>
-              <small>Coming with on-device recognition</small>
+              <strong>Gallery</strong>
+              <small>Soon</small>
             </span>
           </div>
           <div className="katha-scan__source is-later" aria-disabled="true">
             <FileText size={22} />
             <span>
               <strong>PDF</strong>
-              <small>Coming later · TXT and pasted text work today</small>
+              <small>Soon</small>
             </span>
           </div>
         </section>
@@ -199,12 +192,10 @@ export function ScanJourney({ reduceMotion }: { reduceMotion: boolean }) {
               <div className="katha-scan__text-head">
                 <span className="katha-overline">
                   {phase === "read"
-                    ? "READING THE PAGE…"
+                    ? "READING…"
                     : pending.length
-                      ? pending.length +
-                        (pending.length === 1 ? " WORD NEEDS" : " WORDS NEED") +
-                        " YOUR EYE"
-                      : "READY TO READ"}
+                      ? pending.length + " TO CHECK"
+                      : "READY"}
                 </span>
                 {phase !== "read" && (
                   <div className="katha-scan__toggle" role="group" aria-label="Show">
@@ -265,14 +256,12 @@ export function ScanJourney({ reduceMotion }: { reduceMotion: boolean }) {
                 <div className="katha-scan__done rise-in" role="status">
                   <Check size={18} />
                   <p>
-                    <strong>This is where the passage would join your shelf.</strong>
-                    {Object.keys(fixed).length} correction
-                    {Object.keys(fixed).length === 1 ? "" : "s"} saved with the text
-                    {pending.length ? ", " + pending.length + " still marked unsure" : ""}. The
-                    original page stays attached, so you can glance back at it while reading.
+                    <strong>Would join your shelf</strong>
+                    {Object.keys(fixed).length} corrected
+                    {pending.length ? " · " + pending.length + " unsure" : ""}
                   </p>
                   <button className="katha-ghost-button" onClick={restart}>
-                    See it again
+                    Again
                   </button>
                 </div>
               )}

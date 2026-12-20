@@ -1,0 +1,492 @@
+/* Home: the shelf as a place. No taglines; motion carries the meaning.
+   Opening choreography (once per visit, skipped with reduced motion):
+   0.0s  the world brightens out of the dark, like a lamp being lit
+   0.5s  the few quiet tools settle in from above
+   0.7s  books rise from below, nearest first
+   1.5s  the title and your last line ink in
+   2.3s  the shelf sways once (only when there is more than one book): it can be swiped
+   2.6s  the add button arrives with one soft ring */
+
+.kh {
+  --kh-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.kh-dawn {
+  z-index: 5;
+  background: radial-gradient(circle at 50% 46%, rgba(10, 8, 20, 0.2), #05040c 70%);
+  animation: kh-dawn 1.6s ease-out both;
+}
+@keyframes kh-dawn {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.kh-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+}
+
+/* Top: a mark and three quiet tools */
+.kh-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: kh-from-above 0.9s 0.5s var(--kh-ease) both;
+}
+@keyframes kh-from-above {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.kh-mark {
+  font-size: 1.5rem;
+  color: #f9d59e;
+  text-shadow: 0 0 18px rgba(249, 213, 158, 0.7);
+  animation: kh-mark-glow 5s ease-in-out infinite;
+}
+@keyframes kh-mark-glow {
+  50% {
+    text-shadow: 0 0 6px rgba(249, 213, 158, 0.35);
+  }
+}
+.kh-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kh-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(248, 220, 190, 0.3);
+  background: rgba(12, 14, 30, 0.42);
+  backdrop-filter: blur(12px);
+  color: #fff3df;
+  transition:
+    transform 0.25s var(--kh-ease),
+    opacity 0.25s,
+    border-color 0.25s;
+}
+.kh-icon:active {
+  transform: scale(0.92);
+}
+.kh-icon:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.kh-search {
+  width: 130px;
+  animation: kh-from-above 0.35s var(--kh-ease) both;
+}
+.kh-worlds {
+  display: flex;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(12, 14, 30, 0.35);
+  border: 1px solid rgba(248, 220, 190, 0.2);
+}
+.kh-orb {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  border: 1.5px solid transparent;
+  opacity: 0.55;
+  transform: scale(0.86);
+  transition:
+    transform 0.45s var(--kh-ease),
+    opacity 0.45s,
+    border-color 0.45s,
+    box-shadow 0.45s;
+}
+.kh-orb.is-on {
+  opacity: 1;
+  transform: scale(1);
+  border-color: #fbdba8;
+  box-shadow: 0 0 14px rgba(251, 219, 168, 0.55);
+}
+.kh-error {
+  margin-top: 12px;
+}
+
+/* Stage: the books are the interface */
+.kh-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  padding-top: 8px;
+}
+.kh-shelf {
+  height: clamp(300px, 46dvh, 420px);
+  margin-top: 0;
+  outline: none;
+}
+.kh-card {
+  animation: kh-rise 1s calc(0.7s + var(--k, 0) * 0.14s) var(--kh-ease) backwards;
+}
+@keyframes kh-rise {
+  from {
+    opacity: 0;
+    filter: blur(6px) brightness(0.6);
+    translate: 0 90px;
+  }
+}
+/* One gentle sway teaches that the shelf moves; nothing needs to say "swipe". */
+.kh-shelf[data-sway] .kh-card {
+  animation:
+    kh-rise 1s calc(0.7s + var(--k, 0) * 0.14s) var(--kh-ease) backwards,
+    kh-sway 1.4s 2.3s ease-in-out;
+}
+@keyframes kh-sway {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  35% {
+    translate: -26px 0;
+  }
+  65% {
+    translate: 8px 0;
+  }
+}
+/* The book in front breathes, inviting a touch. */
+.kh-card.katha-book-card--active {
+  box-shadow:
+    0 24px 56px rgba(5, 7, 18, 0.73),
+    0 0 22px rgba(249, 206, 143, 0.42);
+}
+.kh-shelf:not([data-landed]) .kh-card.katha-book-card--active,
+.kh-card.katha-book-card--sample {
+  animation:
+    kh-rise 1s 0.7s var(--kh-ease) backwards,
+    kh-breathe 4.2s 2.4s ease-in-out infinite;
+}
+.kh-shelf[data-sway]:not([data-landed]) .kh-card.katha-book-card--active {
+  animation:
+    kh-rise 1s 0.7s var(--kh-ease) backwards,
+    kh-sway 1.4s 2.3s ease-in-out,
+    kh-breathe 4.2s 3.8s ease-in-out infinite;
+}
+@keyframes kh-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 24px 56px rgba(5, 7, 18, 0.73),
+      0 0 22px rgba(249, 206, 143, 0.42);
+  }
+  50% {
+    box-shadow:
+      0 24px 56px rgba(5, 7, 18, 0.73),
+      0 0 46px rgba(255, 214, 150, 0.7);
+  }
+}
+.kh-card .katha-cover-title {
+  top: 42%;
+}
+
+/* Caption: title, your last line, how far */
+.kh-caption {
+  text-align: center;
+  min-height: 132px;
+  padding: 0 6px;
+}
+.kh-title {
+  font: 500 clamp(1.7rem, 6vw, 2.3rem)/1.1 var(--font-display);
+  text-shadow: 0 2px 18px rgba(3, 6, 22, 0.6);
+  animation: kh-ink 0.9s 1.5s var(--kh-ease) both;
+  overflow-wrap: anywhere;
+}
+.kh-line {
+  margin: 10px auto 0;
+  max-width: 30rem;
+  font: italic 400 1.02rem/1.55 var(--font-read);
+  color: #f1e4d8;
+  text-shadow: 0 2px 12px rgba(3, 6, 22, 0.8);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  animation: kh-ink 1.1s 1.75s var(--kh-ease) both;
+}
+.kh-line[lang="sa"] {
+  font-family: var(--font-deva);
+  font-style: normal;
+}
+@keyframes kh-ink {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    letter-spacing: 0.04em;
+  }
+}
+.kh-meter {
+  width: min(180px, 50%);
+  height: 2px;
+  margin: 14px auto 0;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  animation: kh-ink 0.8s 1.9s ease both;
+}
+.kh-meter span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e3b979, #fff1d6);
+  box-shadow: 0 0 10px rgba(255, 210, 140, 0.9);
+  transform-origin: left;
+  animation: katha-meter 1.4s 2s var(--kh-ease) both;
+}
+.kh-meter.is-empty span {
+  width: 0;
+}
+.kh-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+.kh-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 243, 223, 0.3);
+  transition:
+    width 0.4s var(--kh-ease),
+    background 0.4s;
+}
+.kh-dots span.is-on {
+  width: 16px;
+  border-radius: 3px;
+  background: #fbdba8;
+}
+.kh-quiet {
+  font: italic 1rem var(--font-read);
+  color: #d9c8bc;
+}
+/* Changing book re-inks the caption, softly. */
+.kh-caption > * {
+  animation-fill-mode: both;
+}
+
+/* Dock: previous, add, next */
+.kh-dock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  padding: 10px 0 4px;
+}
+.kh-add {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: #251d24;
+  background: radial-gradient(circle at 35% 30%, #fff6e8, #f3cf9e 60%, #dcae6e);
+  box-shadow:
+    0 0 0 0 rgba(255, 214, 150, 0.6),
+    0 10px 28px rgba(4, 8, 29, 0.5),
+    0 0 26px rgba(255, 196, 133, 0.45);
+  animation:
+    kh-add-in 0.8s 2.6s var(--kh-ease) both,
+    kh-ring 1.6s 3.3s ease-out 1;
+  transition: transform 0.25s var(--kh-ease);
+}
+.kh-add:active {
+  transform: scale(0.92);
+}
+@keyframes kh-add-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes kh-ring {
+  from {
+    box-shadow:
+      0 0 0 0 rgba(255, 214, 150, 0.6),
+      0 10px 28px rgba(4, 8, 29, 0.5),
+      0 0 26px rgba(255, 196, 133, 0.45);
+  }
+  to {
+    box-shadow:
+      0 0 0 22px rgba(255, 214, 150, 0),
+      0 10px 28px rgba(4, 8, 29, 0.5),
+      0 0 26px rgba(255, 196, 133, 0.45);
+  }
+}
+.kh-dock .kh-icon {
+  animation: kh-from-above 0.6s 2.5s var(--kh-ease) both;
+}
+.kh-more {
+  position: absolute;
+  right: 0;
+}
+.kh-options {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: grid;
+  min-width: 150px;
+  padding: 6px;
+  border-radius: 18px;
+  border: 1px solid rgba(248, 220, 190, 0.35);
+  background: rgba(18, 16, 34, 0.92);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  animation: kh-pop 0.28s var(--kh-ease) both;
+  transform-origin: bottom right;
+  z-index: 30;
+}
+@keyframes kh-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(6px);
+  }
+}
+.kh-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: #fff3df;
+  font: 500 0.92rem var(--font-ui);
+  text-align: left;
+}
+.kh-options button:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Add sheet: the cover forms while you type */
+.kh-add-sheet {
+  padding-top: 20px;
+}
+.kh-sheet-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+}
+.kh-add-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-right: 48px;
+}
+.kh-add-cover {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 88px;
+  border-radius: 5px 9px 9px 5px;
+  border: 1px solid #fbdba8;
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45);
+  isolation: isolate;
+  color: #fff5e9;
+  text-align: center;
+  overflow: visible;
+}
+.kh-add-cover .katha-cover-ornament {
+  font-size: 0.9rem;
+  top: 10%;
+}
+.kh-add-cover .katha-cover-title {
+  top: 36%;
+  left: 4px;
+  right: 4px;
+}
+.kh-add-cover .katha-cover-title strong {
+  font-size: 0.66rem;
+  line-height: 1.1;
+  transition: opacity 0.3s;
+}
+.kh-add-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.kh-add-actions .kh-save {
+  margin: 0 0 0 auto;
+  width: auto;
+  min-width: 130px;
+}
+.kh-add-actions .kh-save:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+/* Reduced motion: everything is simply there. */
+.kh[data-reduce] *,
+.kh[data-reduce] .kh-dawn {
+  animation: none !important;
+}
+.kh[data-reduce] .kh-dawn {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kh *,
+  .kh-dawn {
+    animation: none !important;
+  }
+  .kh-dawn {
+    display: none;
+  }
+}
+
+/* Coming back from a book: the same gestures, about three times quicker. */
+.kh[data-intro="return"] .kh-top,
+.kh[data-intro="return"] .kh-dock .kh-icon {
+  animation-delay: 0s;
+  animation-duration: 0.4s;
+}
+.kh[data-intro="return"] .kh-card {
+  animation: kh-rise 0.55s calc(var(--k, 0) * 0.06s) var(--kh-ease) backwards;
+}
+.kh[data-intro="return"] .kh-shelf:not([data-landed]) .kh-card.katha-book-card--active {
+  animation:
+    kh-rise 0.55s 0s var(--kh-ease) backwards,
+    kh-breathe 4.2s 1s ease-in-out infinite;
+}
+.kh[data-intro="return"] .kh-title,
+.kh[data-intro="return"] .kh-line,
+.kh[data-intro="return"] .kh-meter,
+.kh[data-intro="return"] .kh-meter span {
+  animation-delay: 0.25s;
+  animation-duration: 0.6s;
+}
+.kh[data-intro="return"] .kh-add {
+  animation: kh-add-in 0.4s 0.1s var(--kh-ease) both;
+}
+
+/* After the opening, turning to another book re-inks its caption at once. */
+.kh[data-settled] .kh-title,
+.kh[data-settled] .kh-line,
+.kh[data-settled] .kh-meter,
+.kh[data-settled] .kh-meter span {
+  animation-delay: 0s;
+  animation-duration: 0.55s;
+}
+.kh-line--invite {
+  font-size: 1.12rem;
+  -webkit-line-clamp: 3;
+  animation-delay: 1.3s;
+}

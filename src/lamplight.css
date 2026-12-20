@@ -163,156 +163,14 @@
     --resume-a: 1;
   }
 }
-
-/* ---- Welcome back: the shelf opens on the sentence you stopped at ---- */
-.katha-return {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 18px;
-  align-items: center;
-  margin-top: 22px;
-  padding: 16px;
-  border-radius: 24px;
-  border: 1px solid rgba(251, 223, 190, 0.38);
-  background: linear-gradient(140deg, rgba(24, 20, 44, 0.82), rgba(14, 14, 34, 0.7));
-  backdrop-filter: blur(14px);
-  box-shadow:
-    0 18px 48px rgba(4, 6, 22, 0.5),
-    inset 0 1px 0 rgba(255, 240, 220, 0.12);
-  max-width: 640px;
-}
-[data-mode="light"] .katha-return {
-  background: linear-gradient(140deg, rgba(255, 250, 240, 0.92), rgba(250, 238, 220, 0.86));
-  border-color: rgba(176, 116, 54, 0.32);
-  color: #2b1d16;
-}
-.katha-return__cover {
-  cursor: pointer;
-  position: relative;
-  display: block;
-  width: 84px;
-  height: 120px;
-  border-radius: 6px 11px 11px 6px;
-  border: 1px solid #fbdba8;
-  box-shadow:
-    0 14px 26px rgba(5, 7, 18, 0.6),
-    0 0 16px rgba(249, 206, 143, 0.35);
-  isolation: isolate;
-  color: #fff5e9;
-  text-align: center;
-  overflow: visible;
-}
-.katha-return__cover .katha-cover-ornament {
-  font-size: 1rem;
-  top: 12%;
-}
-.katha-return__cover .katha-cover-title {
-  top: 34%;
-  left: 6px;
-  right: 6px;
-  gap: 6px;
-}
-.katha-return__cover .katha-cover-title small {
-  display: none;
-}
-.katha-return__cover .katha-cover-title strong {
-  font-size: 0.86rem;
-  line-height: 1.08;
-}
-.katha-return__body {
-  min-width: 0;
-}
-.katha-return h2 {
-  margin: 6px 0 6px;
-  font: 500 1.55rem/1.1 var(--font-display);
-  overflow-wrap: anywhere;
-}
-.katha-return blockquote {
-  margin: 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--ember);
-  font: italic 400 1rem/1.5 var(--font-read);
-  color: #f1e4d8;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.katha-return blockquote[lang="sa"] {
-  font-family: var(--font-deva, var(--font-read));
-  font-style: normal;
-}
-[data-mode="light"] .katha-return blockquote {
-  color: #4a3326;
-}
-[data-mode="light"] .katha-return .katha-overline {
-  color: #9a5a22;
-}
-.katha-return__meter {
-  height: 3px;
-  margin: 14px 0 10px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-}
-.katha-return__meter span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #e3b979, #fff1d6);
-  box-shadow: 0 0 10px rgba(255, 210, 140, 0.8);
-  transform-origin: left;
-  animation: katha-meter 1.4s 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
 @keyframes katha-meter {
   from {
     transform: scaleX(0);
   }
 }
-.katha-return__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  font: 500 0.78rem var(--font-ui);
-  color: var(--muted-foreground);
-}
-.katha-return__row .katha-primary-action {
-  min-height: 44px;
-  padding: 10px 16px;
-  font-size: 0.96rem;
-  gap: 9px;
-}
 .katha-hero--returning {
   padding-top: 44px;
   padding-bottom: 54px;
-}
-@media (max-width: 420px) {
-  .katha-return {
-    gap: 14px;
-    padding: 14px;
-    align-items: start;
-  }
-  .katha-return__cover {
-    width: 64px;
-    height: 92px;
-    margin-top: 4px;
-  }
-  .katha-return__cover .katha-cover-title strong {
-    font-size: 0.72rem;
-  }
-  .katha-return h2 {
-    font-size: 1.35rem;
-  }
-  .katha-return__row {
-    margin-left: -78px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .katha-return__meter span {
-    animation: none;
-  }
 }
 
 /* ---- A saved passage gathers itself into a book ---- */
@@ -460,9 +318,4 @@
   color: #f9d59e;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.katha-return__title {
-  font: inherit;
-  color: inherit;
-  text-align: left;
 }

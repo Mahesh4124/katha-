@@ -15,8 +15,8 @@ try {
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.goto(base, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Try different styles" }).waitFor();
-    await page.getByRole("button", { name: "Try different styles" }).click();
+    await page.getByRole("button", { name: "Sakura Mountain" }).waitFor();
+    await page.getByRole("button", { name: "Sakura Mountain" }).click();
     assert.equal(await page.locator("[data-world]").first().getAttribute("data-world"), "sakura");
     await page.waitForTimeout(1250);
     assert.equal(await page.locator(".cinematic-world__photo-frame").first().count(), 1);
@@ -37,7 +37,7 @@ try {
     await page.screenshot({ path: "test-results/cinematic/kinetic-flight-" + width + ".png" });
     await page.getByRole("region", { name: "Reading passage" }).waitFor({ timeout: 6500 });
     assert.equal(await flight.count(), 0, "opening animation must clean up");
-    await page.getByRole("toolbar", { name: "Reading annotations" }).waitFor();
+    await page.getByRole("button", { name: "Reading settings" }).waitFor();
     await page.waitForTimeout(900);
     await page.screenshot({ path: "test-results/cinematic/kinetic-reader-" + width + ".png" });
     assert.deepEqual(pageErrors, [], "new transitions must not produce exceptions");

@@ -4,6 +4,8 @@
 @import "./cinematic.css";
 @import "./lamplight.css";
 @import "./scan.css";
+@import "./home.css";
+@import "./reader.css";
 
 @custom-variant dark (&:is(.dark *));
 

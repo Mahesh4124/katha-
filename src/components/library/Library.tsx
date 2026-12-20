@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Check,
+  Camera,
   ChevronLeft,
   ChevronRight,
   ImagePlus,
   Moon,
+  MoreHorizontal,
   Plus,
+  RotateCcw,
   Search,
-  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -19,6 +17,7 @@ import {
 import { Scene, SCENE_ART, THEMES } from "@/components/scenes/Scene";
 import { lastRead, MAX_TEXT_CHARS, type Book, type Prefs, type ThemeId } from "@/lib/storage";
 import { buildDoc, placeAt } from "@/components/reader/text";
+import { DEMO_TEXT, DEMO_TITLE } from "@/lib/demo";
 import { GatherIntoBook } from "./GatherIntoBook";
 
 type Gathering = {
@@ -90,14 +89,15 @@ export function CoverArt({ book }: { book: Book }) {
         ✦
       </span>
       <span className="katha-cover-title">
-        <small>KATHA EDITION</small>
         <strong>{book.title}</strong>
-        <small>A living reader</small>
       </span>
       <span className="katha-cover-pages" />
     </>
   );
 }
+
+/** The full opening plays once per visit; coming back from a book is quicker. */
+let openedOnce = false;
 
 export function Library({
   prefs,
@@ -115,12 +115,12 @@ export function Library({
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(0);
+  const [options, setOptions] = useState(false);
   const [gathering, setGathering] = useState<Gathering | null>(null);
   const [landed, setLanded] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const touchX = useRef<number | null>(null);
-  const shelfRef = useRef<HTMLElement>(null);
-  const stylesRef = useRef<HTMLElement>(null);
+  const placedReturn = useRef(false);
   const matches = useMemo(
     () => books.filter((b) => b.title.toLowerCase().includes(search.trim().toLowerCase())),
     [books, search],
@@ -129,13 +129,23 @@ export function Library({
     () => setSelected((i) => Math.min(i, Math.max(0, matches.length - 1))),
     [matches.length],
   );
+  const returnBook = useMemo(() => lastRead(books), [books]);
+  // The book you were reading comes forward on its own; no need to say "welcome back".
+  useEffect(() => {
+    if (placedReturn.current || !returnBook || search) return;
+    const i = matches.findIndex((b) => b.id === returnBook.id);
+    if (i >= 0) {
+      setSelected(i);
+      placedReturn.current = true;
+    }
+  }, [matches, returnBook, search]);
   const activeBook = matches[selected] || null;
   useEffect(() => {
     if (!landed) return;
     const id = window.setTimeout(() => setLanded(0), 2600);
     return () => window.clearTimeout(id);
   }, [landed]);
-  const returnBook = useMemo(() => lastRead(books), [books]);
+  useEffect(() => setOptions(false), [activeBook?.id]);
   const activePlace = useMemo(
     () =>
       activeBook && activeBook.progress > 0
@@ -147,16 +157,26 @@ export function Library({
   const turn = (delta: number) => {
     if (matches.length > 1) setSelected((i) => (i + delta + matches.length) % matches.length);
   };
-  const changeStyles = () =>
-    setPrefs({
-      ...prefs,
-      theme: prefs.theme === "lotus" ? "sakura" : "lotus",
-    });
-  const scrollTo = (element: HTMLElement | null) =>
-    element?.scrollIntoView({ behavior: prefs.reduceMotion ? "instant" : "smooth" });
+  const [intro] = useState(() => (openedOnce ? "return" : "first"));
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    openedOnce = true;
+    const id = window.setTimeout(() => setSettled(true), intro === "first" ? 3500 : 900);
+    return () => window.clearTimeout(id);
+  }, [intro]);
+  const reduce =
+    prefs.reduceMotion ||
+    (typeof window !== "undefined" &&
+      (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false));
 
   return (
-    <div className="katha-home relative min-h-screen" data-world={prefs.theme}>
+    <div
+      className="katha-home kh relative min-h-screen"
+      data-world={prefs.theme}
+      data-intro={intro}
+      data-settled={settled ? "" : undefined}
+      data-reduce={reduce ? "" : undefined}
+    >
       <div className="fixed inset-0 pointer-events-none">
         <Scene
           theme={prefs.theme}
@@ -166,138 +186,74 @@ export function Library({
         />
       </div>
       <div className="katha-home-shade pointer-events-none fixed inset-0" />
-      <main className="katha-home-content relative z-10 mx-auto flex min-h-screen max-w-[1180px] flex-col">
-        <header className="katha-main-header">
-          <div className="katha-brand" aria-label="Katha, a living reader">
-            <span className="katha-lotus-mark" aria-hidden="true">
-              ✧
-            </span>
-            <div>
-              <span className="katha-brand-title">Katha</span>
-              <span className="katha-brand-line">A living reader</span>
-            </div>
-          </div>
-          <div className="katha-header-actions">
+      {intro === "first" && (
+        <div className="kh-dawn pointer-events-none fixed inset-0" aria-hidden="true" />
+      )}
+      <main className="kh-main relative z-10">
+        <header className="kh-top">
+          <span className="kh-mark" role="img" aria-label="Katha">
+            ✧
+          </span>
+          <div className="kh-tools">
             {searching && (
               <input
                 autoFocus
-                className="katha-search"
+                className="katha-search kh-search"
                 aria-label="Search your books"
-                placeholder="Search your books"
+                placeholder="Search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             )}
+            {books.length > 1 && (
+              <button
+                className="kh-icon"
+                aria-label={searching ? "Close search" : "Search books"}
+                onClick={() => {
+                  setSearching(!searching);
+                  setSearch("");
+                }}
+              >
+                {searching ? <X size={18} /> : <Search size={18} />}
+              </button>
+            )}
+            <div className="kh-worlds" role="group" aria-label="World">
+              {(Object.keys(THEMES) as ThemeId[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={THEMES[id].name}
+                  title={THEMES[id].name}
+                  aria-pressed={prefs.theme === id}
+                  className={"kh-orb" + (prefs.theme === id ? " is-on" : "")}
+                  style={{ backgroundImage: 'url("' + SCENE_ART[id].light + '")' }}
+                  onClick={() => setPrefs({ ...prefs, theme: id })}
+                />
+              ))}
+            </div>
             <button
-              className="katha-round"
-              aria-label={searching ? "Close search" : "Search books"}
-              onClick={() => {
-                setSearching(!searching);
-                setSearch("");
-              }}
-            >
-              {searching ? <X size={19} /> : <Search size={19} />}
-            </button>
-            <button
-              className="katha-round"
+              className="kh-icon"
               aria-label="Toggle day or night"
               onClick={() => setPrefs({ ...prefs, mode: prefs.mode === "dark" ? "light" : "dark" })}
             >
-              {prefs.mode === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+              {prefs.mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
           </div>
         </header>
 
-        {returnBook && !search.trim() && <ReturnCard book={returnBook} onOpen={onOpen} />}
+        {error && (
+          <p role="alert" className="katha-form-error kh-error">
+            {error}
+          </p>
+        )}
 
-        <section
-          className={
-            "katha-hero rise-in" + (returnBook && !search.trim() ? " katha-hero--returning" : "")
-          }
-        >
-          <span className="katha-overline">A READING SANCTUARY</span>
-          <h1>
-            Read by the light
-            <br />
-            of <em>a moving page.</em>
-          </h1>
-          <p>A book becomes a world. Let its pages unfold around you in light, quiet and motion.</p>
-          <div className="katha-hero-buttons">
-            <button className="katha-primary-action" onClick={changeStyles}>
-              <Sparkles size={17} /> Try different styles <ArrowRight size={18} />
-            </button>
-            <button
-              className="katha-outline-action"
-              onClick={() => (activeBook ? setCoverFor(activeBook.id) : setAdding(true))}
-            >
-              <ImagePlus size={18} /> Add book cover
-            </button>
-          </div>
-        </section>
-
-        <section
-          className="katha-world-section rise-in"
-          ref={stylesRef}
-          aria-label="Reading worlds"
-        >
-          <div className="katha-section-head">
-            <div>
-              <span className="katha-overline">CHOOSE YOUR ATMOSPHERE</span>
-              <h2>Worlds</h2>
-            </div>
-            <span className="katha-hint">Two places. Countless stories.</span>
-          </div>
-          <div className="katha-world-grid">
-            {(Object.keys(THEMES) as ThemeId[]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={prefs.theme === id}
-                className={"katha-world-card " + (prefs.theme === id ? "is-current" : "")}
-                onClick={() => setPrefs({ ...prefs, theme: id })}
-              >
-                <span
-                  className="katha-world-thumb"
-                  style={{ backgroundImage: 'url("' + SCENE_ART[id].light + '")' }}
-                />
-                <span className="katha-world-meta">
-                  <span className="katha-world-icon">{id === "lotus" ? "✿" : "❀"}</span>
-                  <span>
-                    <strong>{THEMES[id].name}</strong>
-                    <small>{THEMES[id].line}</small>
-                  </span>
-                </span>
-                <span className="katha-world-check">
-                  {prefs.theme === id ? <Check size={17} /> : <ArrowRight size={17} />}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section ref={shelfRef} className="katha-shelf-section rise-in" aria-label="Your books">
-          <div className="katha-section-head">
-            <div>
-              <span className="katha-overline">PICK UP A STORY</span>
-              <h2>Your shelf</h2>
-            </div>
-            <button className="katha-small-action" onClick={() => setAdding(true)}>
-              <Plus size={16} /> Add text
-            </button>
-          </div>
-          {error && (
-            <p role="alert" className="katha-form-error">
-              {error}
-            </p>
-          )}
-          {search.trim() && !matches.length && (
-            <p className="katha-shelf-caption">No books match that search.</p>
-          )}
+        <section className="kh-stage" aria-label="Your books">
           <div
             ref={stageRef}
             data-landed={landed ? "" : undefined}
             data-gathering={gathering ? "" : undefined}
-            className="katha-cover-stage"
+            data-sway={matches.length > 1 ? "" : undefined}
+            className="katha-cover-stage kh-shelf"
             role="region"
             aria-label="Swipe book shelf"
             tabIndex={0}
@@ -318,7 +274,12 @@ export function Library({
             }}
           >
             {!matches.length && !search.trim() ? (
-              <button className="katha-book-card katha-book-card--sample" onClick={onDemo}>
+              <button
+                className="katha-book-card katha-book-card--sample kh-card"
+                style={{ ["--k" as string]: 0 } as CSSProperties}
+                aria-label={"Open sample reading, " + DEMO_TITLE}
+                onClick={onDemo}
+              >
                 <span
                   className="katha-cover-photo"
                   style={{ backgroundImage: 'url("' + SCENE_ART[prefs.theme].light + '")' }}
@@ -328,9 +289,7 @@ export function Library({
                   ✦
                 </span>
                 <span className="katha-cover-title">
-                  <small>WELCOME TO KATHA</small>
-                  <strong>A first light</strong>
-                  <small>Open sample reading</small>
+                  <strong>{DEMO_TITLE}</strong>
                 </span>
                 <span className="katha-cover-pages" />
               </button>
@@ -343,9 +302,12 @@ export function Library({
                 return (
                   <button
                     key={book.id}
-                    className={"katha-book-card " + (offset === 0 ? "katha-book-card--active" : "")}
+                    className={
+                      "katha-book-card kh-card " + (offset === 0 ? "katha-book-card--active" : "")
+                    }
                     style={
                       {
+                        "--k": Math.abs(offset),
                         transform:
                           "translate(calc(-50% + " +
                           offset * 151 +
@@ -362,6 +324,11 @@ export function Library({
                     tabIndex={visible ? 0 : -1}
                     aria-label={(offset === 0 ? "Open " : "Select ") + book.title}
                     onClick={() => (offset === 0 ? onOpen(book) : setSelected(index))}
+                    onContextMenu={(e) => {
+                      if (offset !== 0) return;
+                      e.preventDefault();
+                      setOptions(true);
+                    }}
                   >
                     <CoverArt book={book} />
                   </button>
@@ -369,103 +336,107 @@ export function Library({
               })
             )}
           </div>
-          <div className="katha-shelf-controls">
-            <button
-              aria-label="Previous book"
-              className="katha-carousel-arrow"
-              disabled={matches.length < 2}
-              onClick={() => turn(-1)}
-            >
-              <ChevronLeft size={20} />
-            </button>
-            <div className="katha-shelf-progress">
-              {activeBook ? (
-                <>
-                  <strong>{activeBook.title}</strong>
-                  <span>
-                    {activePlace ? activePlace.percent + "% read · " : "Not started · "}
-                    {selected + 1} / {matches.length} · Swipe to browse
-                  </span>
-                </>
-              ) : (
-                <>
-                  <strong>Your next chapter begins here</strong>
-                  <span>Add a passage or open the sample above.</span>
-                </>
-              )}
-            </div>
-            <button
-              aria-label="Next book"
-              className="katha-carousel-arrow"
-              disabled={matches.length < 2}
-              onClick={() => turn(1)}
-            >
-              <ChevronRight size={20} />
-            </button>
+
+          <div className="kh-caption" key={activeBook?.id ?? "empty"}>
+            {search.trim() && !matches.length ? (
+              <p className="kh-quiet">No match</p>
+            ) : activeBook ? (
+              <>
+                <h1 className="kh-title">{activeBook.title}</h1>
+                {activePlace ? (
+                  <>
+                    <blockquote
+                      className="kh-line"
+                      lang={/[\u0900-\u097F]/.test(activePlace.sentence) ? "sa" : undefined}
+                    >
+                      {activePlace.sentence}
+                    </blockquote>
+                    <div
+                      className="kh-meter"
+                      role="progressbar"
+                      aria-label="Read"
+                      aria-valuenow={activePlace.percent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      <span style={{ width: activePlace.percent + "%" }} />
+                    </div>
+                  </>
+                ) : (
+                  <div className="kh-meter is-empty" aria-hidden="true">
+                    <span />
+                  </div>
+                )}
+              </>
+            ) : (
+              // An empty shelf shows the first line of the sample, not an explanation.
+              <blockquote className="kh-line kh-line--invite">
+                {DEMO_TEXT.split(/(?<=[.:])\s/)[0]}
+              </blockquote>
+            )}
+            {matches.length > 1 && (
+              <div className="kh-dots" aria-hidden="true">
+                {matches.slice(0, 9).map((b, i) => (
+                  <span key={b.id} className={i === selected ? "is-on" : ""} />
+                ))}
+              </div>
+            )}
           </div>
+        </section>
+
+        <nav className="kh-dock" aria-label="Shelf actions">
+          <button
+            className="kh-icon"
+            aria-label="Previous book"
+            disabled={matches.length < 2}
+            onClick={() => turn(-1)}
+          >
+            <ChevronLeft size={20} />
+          </button>
+          <button className="kh-add" aria-label="Add text" onClick={() => setAdding(true)}>
+            <Plus size={26} />
+          </button>
+          <button
+            className="kh-icon"
+            aria-label="Next book"
+            disabled={matches.length < 2}
+            onClick={() => turn(1)}
+          >
+            <ChevronRight size={20} />
+          </button>
           {activeBook && (
-            <div className="katha-selected-actions">
-              <button onClick={() => onOpen(activeBook)}>
-                <BookOpen size={16} />{" "}
-                {activeBook.progress > 0 ? "Continue reading" : "Start reading"}
-              </button>
-              <button onClick={() => setCoverFor(activeBook.id)}>
-                <ImagePlus size={16} /> Change cover
+            <button
+              className="kh-icon kh-more"
+              aria-label="Book options"
+              aria-expanded={options}
+              onClick={() => setOptions(!options)}
+            >
+              <MoreHorizontal size={18} />
+            </button>
+          )}
+          {options && activeBook && (
+            <div className="kh-options" role="menu" aria-label={activeBook.title}>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setOptions(false);
+                  setCoverFor(activeBook.id);
+                }}
+              >
+                <ImagePlus size={16} /> Cover
               </button>
               <button
+                role="menuitem"
                 aria-label={"Remove " + activeBook.title}
-                onClick={() => onDelete(activeBook.id)}
+                onClick={() => {
+                  setOptions(false);
+                  onDelete(activeBook.id);
+                }}
               >
                 <Trash2 size={16} /> Remove
               </button>
             </div>
           )}
-        </section>
-
-        <section className="katha-discover glass rise-in" aria-label="What you can do">
-          <h2>What works today</h2>
-          <div className="katha-feature-grid">
-            <button onClick={() => (activeBook ? onOpen(activeBook) : onDemo())}>
-              <BookOpen size={21} />
-              <strong>Continue reading</strong>
-              <span>Return to your story</span>
-              <ArrowRight size={15} />
-            </button>
-            <button onClick={() => scrollTo(stylesRef.current)}>
-              <Sparkles size={21} />
-              <strong>Discover new worlds</strong>
-              <span>Find your atmosphere</span>
-              <ArrowRight size={15} />
-            </button>
-            <button onClick={() => setAdding(true)}>
-              <ImagePlus size={21} />
-              <strong>Create a cover</strong>
-              <span>Designed locally by Katha</span>
-              <ArrowRight size={15} />
-            </button>
-          </div>
-          <p className="katha-disclosure">
-            Silent reading preview · books and notes stay on this device · real narration is not
-            connected yet
-          </p>
-        </section>
-        <nav className="katha-bottom-nav" aria-label="Katha navigation">
-          <button
-            onClick={() =>
-              window.scrollTo({ top: 0, behavior: prefs.reduceMotion ? "instant" : "smooth" })
-            }
-          >
-            ⌂ <span>Home</span>
-          </button>
-          <button onClick={() => scrollTo(shelfRef.current)}>
-            <BookOpen size={21} /> <span>Library</span>
-          </button>
-          <button onClick={() => scrollTo(stylesRef.current)}>
-            <Sparkles size={21} /> <span>Worlds</span>
-          </button>
-          <button onClick={() => setAdding(true)}>
-            <Plus size={21} /> <span>New</span>
-          </button>
         </nav>
       </main>
 
@@ -478,11 +449,8 @@ export function Library({
             setAdding(false);
             setSearch("");
             setSelected(0);
-            const reduce =
-              prefs.reduceMotion ||
-              (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+            placedReturn.current = true;
             if (reduce || !from) {
-              scrollTo(shelfRef.current);
               setLanded(Date.now());
               return;
             }
@@ -492,7 +460,6 @@ export function Library({
               image: coverImageFor({ title, coverImage: cover }),
               from,
             });
-            window.setTimeout(() => scrollTo(shelfRef.current), 900);
           }}
         />
       )}
@@ -527,52 +494,6 @@ export function Library({
         />
       )}
     </div>
-  );
-}
-
-/** The first thing a returning reader sees: the book, the very sentence, and one way back in. */
-function ReturnCard({
-  book,
-  onOpen,
-}: {
-  book: Book;
-  onOpen: (b: Book, from?: HTMLElement | null) => void;
-}) {
-  const coverRef = useRef<HTMLSpanElement>(null);
-  const place = useMemo(() => placeAt(buildDoc(book.text), book.progress), [book]);
-  if (!place) return null;
-  return (
-    <section className="katha-return rise-in" aria-label="Pick up where you left off">
-      {/* Tapping the cover also resumes; the labelled button below is the accessible path. */}
-      <span
-        ref={coverRef}
-        className="katha-return__cover"
-        aria-hidden="true"
-        onClick={() => onOpen(book, coverRef.current)}
-      >
-        <CoverArt book={book} />
-      </span>
-      <div className="katha-return__body">
-        <span className="katha-overline">WELCOME BACK</span>
-        <h2>
-          <button className="katha-return__title" onClick={() => onOpen(book, coverRef.current)}>
-            {book.title}
-          </button>
-        </h2>
-        <blockquote lang={/[\u0900-\u097F]/.test(place.sentence) ? "sa" : undefined}>
-          {place.sentence}
-        </blockquote>
-        <div className="katha-return__meter" aria-hidden="true">
-          <span style={{ width: place.percent + "%" }} />
-        </div>
-        <div className="katha-return__row">
-          <span>{place.percent}% read</span>
-          <button className="katha-primary-action" onClick={() => onOpen(book, coverRef.current)}>
-            <BookOpen size={17} /> Resume reading <ArrowRight size={17} />
-          </button>
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -644,30 +565,48 @@ function AddSheet({
   return (
     <div className="katha-modal-backdrop">
       <button className="katha-modal-scrim" onClick={onClose} aria-label="Close" />
-      <section role="dialog" aria-modal="true" aria-label="Add a book" className="katha-modal">
-        <div className="katha-modal-head">
-          <div>
-            <span>YOUR PERSONAL LIBRARY</span>
-            <h2>Add a book</h2>
-          </div>
-          <button onClick={onClose} aria-label="Close" className="katha-round">
-            <X size={19} />
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="Add a book"
+        className="katha-modal kh-add-sheet"
+      >
+        <button onClick={onClose} aria-label="Close" className="katha-round kh-sheet-close">
+          <X size={19} />
+        </button>
+        <div className="kh-add-head">
+          {/* The cover forms as you type: no need to explain that Katha designs it. */}
+          <button
+            className="kh-add-cover"
+            aria-label={cover ? "Change cover image" : "Add a cover image"}
+            onClick={() => coverRef.current?.click()}
+          >
+            <CoverArt
+              book={{
+                id: "draft",
+                title: title.trim() || "…",
+                text: "",
+                createdAt: 0,
+                progress: 0,
+                coverImage: cover,
+              }}
+            />
           </button>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Title"
+            aria-label="Book title"
+            className="katha-field katha-field--title"
+          />
         </div>
-        <p>Katha automatically designs a cover from your title. Or add your own image.</p>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Title"
-          aria-label="Book title"
-          className="katha-field katha-field--title"
-        />
         <textarea
           ref={areaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Paste a passage, a chapter, a verse…"
-          rows={6}
+          placeholder="Paste a passage…"
+          aria-label="Text"
+          rows={7}
           className="katha-field katha-text-area"
         />
         <input
@@ -684,31 +623,36 @@ function AddSheet({
           className="hidden"
           onChange={(e) => void onCoverFile(e.target.files?.[0])}
         />
-        {cover && <img className="katha-cover-preview" src={cover} alt="Your selected cover" />}
-        <div className="katha-modal-actions">
-          <button className="katha-ghost-button" onClick={() => textRef.current?.click()}>
-            <Upload size={16} /> Open .txt
-          </button>
-          <button className="katha-ghost-button" onClick={() => coverRef.current?.click()}>
-            <ImagePlus size={16} /> {cover ? "Change cover" : "Upload cover"}
-          </button>
-        </div>
-        <p className="katha-modal-note">TXT only · 3 MB limit · covers stay on this device</p>
-        <a className="katha-modal-link" href="/design/ocr">
-          Have a printed Sanskrit page? Preview how page scanning will work →
-        </a>
         {err && (
           <p role="alert" className="katha-form-error">
             {err}
           </p>
         )}
-        <button
-          disabled={busy}
-          className="katha-primary-action katha-save-button"
-          onClick={() => void save()}
-        >
-          {busy ? "Saving…" : "Save"}
-        </button>
+        <div className="kh-add-actions">
+          <button
+            className="kh-icon"
+            aria-label="Open .txt file"
+            title="Open .txt file"
+            onClick={() => textRef.current?.click()}
+          >
+            <Upload size={18} />
+          </button>
+          <a
+            className="kh-icon"
+            href="/design/ocr"
+            aria-label="From a printed page (design preview)"
+            title="From a printed page (design preview)"
+          >
+            <Camera size={18} />
+          </a>
+          <button
+            disabled={busy || !text.trim()}
+            className="katha-primary-action katha-save-button kh-save"
+            onClick={() => void save()}
+          >
+            {busy ? "…" : "Save"}
+          </button>
+        </div>
       </section>
     </div>
   );
@@ -745,16 +689,9 @@ function CoverSheet({
         aria-label="Change book cover"
         className="katha-modal"
       >
-        <div className="katha-modal-head">
-          <div>
-            <span>COVER STUDIO</span>
-            <h2>{book.title}</h2>
-          </div>
-          <button className="katha-round" onClick={onClose} aria-label="Close">
-            <X size={18} />
-          </button>
-        </div>
-        <p>Auto-designed covers use Katha's world art. Upload a personal image to make it yours.</p>
+        <button className="katha-round kh-sheet-close" onClick={onClose} aria-label="Close">
+          <X size={18} />
+        </button>
         <div className="katha-cover-sample">
           <CoverArt book={{ ...book, coverImage: image }} />
         </div>
@@ -776,10 +713,10 @@ function CoverSheet({
         />
         <div className="katha-modal-actions">
           <button className="katha-ghost-button" onClick={() => fileRef.current?.click()}>
-            <ImagePlus size={17} /> Choose image
+            <ImagePlus size={17} /> Photo
           </button>
           <button className="katha-ghost-button" onClick={() => setImage(undefined)}>
-            <ArrowLeft size={16} /> Auto-design
+            <RotateCcw size={16} /> Original
           </button>
         </div>
         {err && (
@@ -792,7 +729,7 @@ function CoverSheet({
           className="katha-primary-action katha-save-button"
           onClick={() => void save()}
         >
-          {busy ? "Saving…" : "Save cover"}
+          {busy ? "…" : "Save"}
         </button>
       </section>
     </div>

@@ -20,7 +20,7 @@ try {
       if (!url.startsWith(base) && !/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com)\//.test(url)) forbidden.push(url);
     });
     await page.goto(base, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Try different styles" }).waitFor();
+    await page.getByRole("button", { name: "Sakura Mountain" }).waitFor();
     const scene = page.locator("[data-scene]");
     const frame = await scene.first().evaluate((el) => el.getBoundingClientRect().toJSON());
     assert.ok(Math.abs(frame.top) < 2 && Math.abs(frame.height - 844) < 2, "scene must fill VIEWPORT, not scrollable document: " + JSON.stringify(frame));
@@ -32,7 +32,7 @@ try {
       .evaluate(async (image) => { await image.decode(); });
     await page.evaluate(() => document.fonts?.ready);
     await page.screenshot({ path: "test-results/cinematic/home-" + width + ".png" });
-    await page.getByRole("button", { name: "Try different styles" }).click();
+    await page.getByRole("button", { name: "Sakura Mountain" }).click();
     assert.equal(await page.locator("[data-world]").first().getAttribute("data-world"), "sakura");
     await page.screenshot({ path: "test-results/cinematic/sakura-" + width + ".png" });
     await page.getByRole("button", { name: "Lotus Lake" }).click();
@@ -50,8 +50,8 @@ try {
     assert.ok(await page.locator(".katha-book-card--active").count(), "selected book cover should be rendered");
     await book.click();
     await page.getByRole("region", { name: "Reading passage" }).waitFor();
-    assert.ok(await page.getByRole("toolbar", { name: "Reading annotations" }).isVisible(),
-      "annotation tools must be present");
+    assert.equal(await page.getByRole("toolbar", { name: "Reading annotations" }).count(), 0,
+      "annotation tools stay hidden until text is selected");
 
     const selection = await page.evaluate(() => {
       const words = [...document.querySelectorAll("[data-base] [data-w]")];
@@ -65,6 +65,7 @@ try {
       return true;
     });
     assert.equal(selection, true);
+    await page.getByRole("toolbar", { name: "Reading annotations" }).waitFor();
     await page.getByRole("button", { name: "Bold", exact: true }).click();
     await page.locator(".reader-word--bold").first().waitFor();
     await page.getByRole("button", { name: "Comment", exact: true }).click();
