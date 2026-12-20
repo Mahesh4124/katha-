@@ -9,6 +9,9 @@ import {
   SlidersHorizontal,
   Minus,
   Plus,
+  RotateCcw,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { Scene, THEMES } from "@/components/scenes/Scene";
 import { updateBookAnnotations, type Annotation, type Prefs, type ThemeId } from "@/lib/storage";
@@ -20,7 +23,14 @@ import {
   type TextAnchor,
 } from "./AnnotationTools";
 import { FlowingLightRibbon } from "./FlowingLightRibbon";
-import { buildDoc, Clock, indexAt, type Doc } from "./text";
+import { buildDoc, indexAt, placeAt, type Doc } from "./text";
+import {
+  buildPhrases,
+  Narrator,
+  speechAvailable,
+  type NarrationState,
+  type Precision,
+} from "./narration";
 
 export type ReaderBook = {
   id?: string;
@@ -32,7 +42,17 @@ export type ReaderBook = {
 };
 
 type WordMarks = Map<number, { bold: boolean; italic: boolean; highlight: boolean }>;
-function Paras({ doc, base, marks }: { doc: Doc; base: boolean; marks: WordMarks }) {
+function Paras({
+  doc,
+  base,
+  marks,
+  resume,
+}: {
+  doc: Doc;
+  base: boolean;
+  marks: WordMarks;
+  resume?: { first: number; last: number } | null;
+}) {
   return (
     <>
       {doc.paras.map((p, i) => (
@@ -40,6 +60,7 @@ function Paras({ doc, base, marks }: { doc: Doc; base: boolean; marks: WordMarks
           key={i}
           lang={p.deva ? "sa" : undefined}
           className={p.deva ? "mb-7 font-deva text-[1.08em]" : "mb-7"}
+          style={base && i < 12 ? ({ ["--para" as string]: i } as React.CSSProperties) : undefined}
         >
           {p.pieces.map((pc, j) =>
             pc.w ? (
@@ -52,11 +73,21 @@ function Paras({ doc, base, marks }: { doc: Doc; base: boolean; marks: WordMarks
                   marks.get(pc.w.i)?.bold ? "reader-word--bold" : "",
                   marks.get(pc.w.i)?.italic ? "reader-word--italic" : "",
                   marks.get(pc.w.i)?.highlight ? "reader-word--highlight" : "",
+                  base && resume && pc.w.i >= resume.first && pc.w.i <= resume.last
+                    ? "reader-word--resume"
+                    : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
               >
                 {pc.w.text}
+              </span>
+            ) : base &&
+              resume &&
+              (p.pieces[j - 1]?.w?.i ?? -1) >= resume.first &&
+              (p.pieces[j + 1]?.w?.i ?? Infinity) <= resume.last ? (
+              <span key={j} className="reader-word--resume">
+                {pc.s}
               </span>
             ) : (
               pc.s
@@ -86,7 +117,21 @@ export function Reader({
   onProgress: (id: string, idx: number) => void;
 }) {
   const doc = useMemo(() => buildDoc(book.text), [book.text]);
-  const clock = useMemo(() => new Clock(), []);
+  const phrases = useMemo(() => buildPhrases(doc), [doc]);
+  const clock = useMemo(() => new Narrator(), []);
+  clock.load(doc, phrases);
+  const canSpeak = useMemo(() => speechAvailable(), []);
+  const voiceOn = prefs.voice && canSpeak;
+  const [narration, setNarration] = useState<NarrationState>(clock.state);
+  // Where the reader left off, shown softly on arrival so returning feels like recognition.
+  const resumeAt = useMemo(() => {
+    if (!book.progress || !doc.tokens[book.progress]) return null;
+    const tok = doc.tokens[book.progress];
+    const first = doc.sentenceStarts[tok.sentence] ?? tok.i;
+    const next = doc.sentenceStarts[tok.sentence + 1] ?? doc.tokens.length;
+    return { first, last: next - 1, place: placeAt(doc, book.progress) };
+  }, [book.progress, doc]);
+  const [showResume, setShowResume] = useState(!!resumeAt);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const litRef = useRef<HTMLDivElement>(null);
@@ -124,6 +169,18 @@ export function Reader({
     clock.rate = prefs.rate;
   }, [clock, prefs.rate]);
 
+  useEffect(() => {
+    clock.onState = (s) => {
+      setNarration(s);
+      if (!clock.playing) setPlaying(false);
+    };
+    return () => clock.dispose();
+  }, [clock]);
+  useEffect(() => {
+    clock.setVoice(voiceOn);
+    setPlaying(clock.playing);
+  }, [clock, voiceOn]);
+
   const play = useCallback(() => {
     if (!doc.tokens.length) return;
     if (clock.t >= doc.total - 0.01) clock.seek(0);
@@ -158,7 +215,37 @@ export function Reader({
     clock.t = start;
     if (book.progress) clock.started = true;
     const id = autoplay ? window.setTimeout(play, 700) : 0;
-    return () => window.clearTimeout(id);
+    // Bring the saved line into view once the page has laid out and fonts have settled.
+    let settle = 0;
+    let fade = 0;
+    if (resumeAt) {
+      const reveal = () => {
+        const scroller = scrollerRef.current;
+        const word = scroller?.querySelector<HTMLElement>(
+          '[data-base] [data-w="' + resumeAt.first + '"]',
+        );
+        if (!scroller || !word) return;
+        const top =
+          word.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top +
+          scroller.scrollTop;
+        scroller.scrollTo({
+          top: Math.max(0, top - scroller.clientHeight * 0.32),
+          behavior: prefs.reduceMotion ? "auto" : "smooth",
+        });
+      };
+      settle = window.setTimeout(() => {
+        const fonts = document.fonts?.ready;
+        if (fonts) fonts.then(reveal).catch(reveal);
+        else reveal();
+      }, 450);
+      fade = window.setTimeout(() => setShowResume(false), 6500);
+    }
+    return () => {
+      window.clearTimeout(id);
+      window.clearTimeout(settle);
+      window.clearTimeout(fade);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -201,6 +288,12 @@ export function Reader({
   const idx = indexAt(doc.tokens, t);
   const sentence = doc.tokens[idx]?.sentence ?? 0;
   const goSentence = (d: number) => {
+    setShowResume(false);
+    if (clock.voice) {
+      clock.step(d);
+      setT(clock.t);
+      return;
+    }
     const target = Math.max(0, Math.min(doc.sentenceStarts.length - 1, sentence + d));
     const token = doc.tokens[doc.sentenceStarts[target]];
     if (!token) return;
@@ -296,8 +389,22 @@ export function Reader({
     if (!tok) return;
     const first = doc.tokens[doc.sentenceStarts[tok.sentence]];
     if (!first) return;
+    setShowResume(false);
     clock.seek(first.start);
     play();
+  };
+  const again = () => {
+    if (!doc.tokens.length) return;
+    setShowResume(false);
+    if (clock.voice) {
+      clock.again();
+      setPlaying(true);
+    } else {
+      const first = doc.tokens[doc.sentenceStarts[sentence]];
+      if (first) clock.seek(first.start);
+      play();
+    }
+    setT(clock.t);
   };
 
   const set = (patch: Partial<Prefs>) => setPrefs({ ...prefs, ...patch });
@@ -358,7 +465,17 @@ export function Reader({
               ✦
             </div>
           </div>
-          <div ref={boxRef} className="reader-text relative">
+          {showResume && resumeAt?.place && (
+            <div className="katha-resume-chip" role="status">
+              <span className="katha-resume-chip__dot" aria-hidden="true" />
+              You left off here · {resumeAt.place.percent}% read
+            </div>
+          )}
+          <div
+            ref={boxRef}
+            className="reader-text katha-arrive relative"
+            data-reduce={prefs.reduceMotion ? "" : undefined}
+          >
             <div
               data-base
               onClick={onTextClick}
@@ -366,7 +483,7 @@ export function Reader({
               onTouchEnd={captureSelection}
               className="relative z-[1]"
             >
-              <Paras doc={doc} base marks={marks} />
+              <Paras doc={doc} base marks={marks} resume={showResume ? resumeAt : null} />
             </div>
             <FlowingLightRibbon
               boxRef={boxRef}
@@ -433,6 +550,24 @@ export function Reader({
           </p>
         )}
         <div className="ink-panel katha-player-panel mx-auto max-w-[46rem] rounded-[1.5rem] p-3">
+          <div className="katha-listen-mode" role="group" aria-label="How to read">
+            <button
+              aria-pressed={!voiceOn}
+              onClick={() => set({ voice: false })}
+              className={!voiceOn ? "is-on" : ""}
+            >
+              <VolumeX size={14} /> Silent guide
+            </button>
+            <button
+              aria-pressed={voiceOn}
+              disabled={!canSpeak}
+              onClick={() => set({ voice: true })}
+              className={voiceOn ? "is-on" : ""}
+              title={canSpeak ? "Read aloud with this device's own voice" : undefined}
+            >
+              <Volume2 size={14} /> Read aloud
+            </button>
+          </div>
           {panel && (
             <div className="rise-in mb-3 space-y-4 border-b border-border px-1 pb-4 text-sm">
               <Row label="World">
@@ -501,7 +636,8 @@ export function Reader({
                 </Chip>
               </Row>
               <p className="text-xs text-muted-foreground">
-                Neural voice: not connected. Playback is a silent timed preview.
+                Read aloud uses the voice already installed on this device: free, offline and
+                private. A neural voice is not connected yet.
               </p>
             </div>
           )}
@@ -531,29 +667,36 @@ export function Reader({
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>
-            <div className="flex items-center gap-3">
-              <button
-                aria-label="Previous sentence"
-                onClick={() => goSentence(-1)}
-                className="btn-quiet grid h-10 w-10 place-items-center rounded-full"
-              >
-                <SkipBack className="h-4 w-4" />
-              </button>
-              <button
-                aria-label={playing ? "Pause" : "Play silent preview"}
-                onClick={playing ? pause : play}
-                className="btn-ember grid h-14 w-14 place-items-center rounded-full"
-              >
-                {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
-              </button>
-              <button
-                aria-label="Next sentence"
-                onClick={() => goSentence(1)}
-                className="btn-quiet grid h-10 w-10 place-items-center rounded-full"
-              >
-                <SkipForward className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              aria-label={voiceOn ? "Say this phrase again" : "Read this sentence again"}
+              onClick={again}
+              className="btn-quiet grid h-10 w-10 place-items-center rounded-full"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+            <button
+              aria-label={voiceOn ? "Previous phrase" : "Previous sentence"}
+              onClick={() => goSentence(-1)}
+              className="btn-quiet grid h-10 w-10 place-items-center rounded-full"
+            >
+              <SkipBack className="h-4 w-4" />
+            </button>
+            <button
+              aria-label={
+                playing ? "Pause" : voiceOn ? "Start reading aloud" : "Play silent preview"
+              }
+              onClick={playing ? pause : play}
+              className="btn-ember grid h-14 w-14 place-items-center rounded-full"
+            >
+              {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
+            </button>
+            <button
+              aria-label={voiceOn ? "Next phrase" : "Next sentence"}
+              onClick={() => goSentence(1)}
+              className="btn-quiet grid h-10 w-10 place-items-center rounded-full"
+            >
+              <SkipForward className="h-4 w-4" />
+            </button>
             <button
               aria-label="Repeat"
               aria-pressed={repeat}
@@ -563,9 +706,17 @@ export function Reader({
               <Repeat className="h-4 w-4" />
             </button>
           </div>
-          <p className="kicker mt-2 text-center text-[0.55rem] text-muted-foreground">
-            Silent preview · no audio
+          <p
+            className="kicker katha-listen-status mt-2 text-center text-[0.55rem] text-muted-foreground"
+            aria-live="polite"
+          >
+            {listenStatus(voiceOn, playing, narration.precision)}
           </p>
+          {voiceOn && narration.notice && (
+            <p className="katha-listen-notice" role="status">
+              {narration.notice}
+            </p>
+          )}
         </div>
       </div>
       {drawingMode && (
@@ -589,6 +740,16 @@ export function Reader({
       )}
     </div>
   );
+}
+
+/** Says exactly how closely the light follows the sound, never more. */
+function listenStatus(voice: boolean, playing: boolean, precision: Precision | null) {
+  if (!voice) return "Silent guide · no audio";
+  if (!playing || !precision) return "Read aloud · on-device voice · tap play";
+  if (precision === "word") return "Reading aloud · light follows each spoken word";
+  if (precision === "phrase")
+    return "Reading aloud · light follows each spoken phrase · word timing estimated";
+  return "No voice for this script · light moves silently";
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {

@@ -15,6 +15,8 @@ export type Book = {
   text: string;
   createdAt: number;
   progress: number;
+  /** When this book was last read on this device (set with progress). */
+  lastReadAt?: number;
   coverImage?: string | undefined;
   annotations?: Annotation[];
 };
@@ -25,6 +27,8 @@ export type Prefs = {
   intensity: number;
   reduceMotion: boolean;
   rate: number;
+  /** Read aloud with an on-device voice instead of the silent guide. */
+  voice: boolean;
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -34,6 +38,7 @@ export const DEFAULT_PREFS: Prefs = {
   intensity: 0.7,
   reduceMotion: false,
   rate: 1,
+  voice: false,
 };
 
 const PREFS_KEY = "katha.prefs.v1";
@@ -65,6 +70,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     intensity: num(r.intensity, 0, 1, DEFAULT_PREFS.intensity),
     reduceMotion: typeof r.reduceMotion === "boolean" ? r.reduceMotion : DEFAULT_PREFS.reduceMotion,
     rate: RATES.includes(r.rate as number) ? (r.rate as number) : DEFAULT_PREFS.rate,
+    voice: typeof r.voice === "boolean" ? r.voice : DEFAULT_PREFS.voice,
   };
 }
 
@@ -127,6 +133,20 @@ export async function listBooks(): Promise<Book[]> {
   return all.filter(isValidBook).sort((a, b) => b.createdAt - a.createdAt);
 }
 
+/** The book to return to: most recently read, with a real position inside it. */
+export function lastRead(books: Book[]): Book | null {
+  let best: Book | null = null;
+  for (const b of books) {
+    if (typeof b.lastReadAt !== "number" || !Number.isFinite(b.lastReadAt) || b.progress <= 0)
+      continue;
+    if (!best || b.lastReadAt > (best.lastReadAt as number)) best = b;
+  }
+  // Books saved before lastReadAt existed still deserve a way back.
+  if (!best)
+    for (const b of books) if (b.progress > 0 && (!best || b.createdAt > best.createdAt)) best = b;
+  return best;
+}
+
 export async function saveBook(b: Book) {
   await tx("readwrite", (s) => s.put(b));
 }
@@ -140,7 +160,7 @@ export async function updateProgress(id: string, progress: number) {
     const req = s.get(id) as IDBRequest<Book | undefined>;
     req.onsuccess = () => {
       const book = req.result;
-      if (book) s.put({ ...book, progress });
+      if (book) s.put({ ...book, progress, lastReadAt: Date.now() });
     };
     return req;
   });

@@ -35,7 +35,11 @@ describe("Durable device-only progress", () => {
   it("preserves the latest requested progress, including a deliberate backward seek", async () => {
     await saveBook(book);
     await Promise.all([updateProgress("qa", 12), updateProgress("qa", 3), updateProgress("qa", 7)]);
-    expect((await listBooks())[0]).toEqual({ ...book, progress: 7 });
+    expect((await listBooks())[0]).toEqual({
+      ...book,
+      progress: 7,
+      lastReadAt: expect.any(Number),
+    });
   });
 
   it("does not resurrect a book deleted during progress saving", async () => {

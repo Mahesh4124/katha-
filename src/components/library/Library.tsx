@@ -17,7 +17,16 @@ import {
   X,
 } from "lucide-react";
 import { Scene, SCENE_ART, THEMES } from "@/components/scenes/Scene";
-import { MAX_TEXT_CHARS, type Book, type Prefs, type ThemeId } from "@/lib/storage";
+import { lastRead, MAX_TEXT_CHARS, type Book, type Prefs, type ThemeId } from "@/lib/storage";
+import { buildDoc, placeAt } from "@/components/reader/text";
+import { GatherIntoBook } from "./GatherIntoBook";
+
+type Gathering = {
+  words: string[];
+  title: string;
+  image: string;
+  from: { x: number; y: number; width: number; height: number };
+};
 
 type Props = {
   prefs: Prefs;
@@ -25,7 +34,7 @@ type Props = {
   books: Book[];
   error: string | null;
   onDemo: () => void;
-  onOpen: (b: Book) => void;
+  onOpen: (b: Book, from?: HTMLElement | null) => void;
   onDelete: (id: string) => void;
   onSave: (title: string, text: string, coverImage?: string) => Promise<void>;
   onCover?: (id: string, coverImage?: string) => Promise<void>;
@@ -57,15 +66,19 @@ async function prepareCover(file: File): Promise<string> {
   }
 }
 
-export function CoverArt({ book }: { book: Book }) {
+/** The image a cover shows: the reader's own, or a scene chosen from the title. */
+function coverImageFor(book: Pick<Book, "title" | "coverImage">) {
   const variants: Array<"lotus" | "sakura"> = ["lotus", "sakura", "lotus", "sakura"];
   const number = Array.from(book.title).reduce((n, c) => n + (c.codePointAt(0) || 0), 0);
   const theme = variants[number % variants.length];
-  const background =
-    book.coverImage &&
+  return book.coverImage &&
     /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(book.coverImage)
-      ? book.coverImage
-      : SCENE_ART[theme].light;
+    ? book.coverImage
+    : SCENE_ART[theme].light;
+}
+
+export function CoverArt({ book }: { book: Book }) {
+  const background = coverImageFor(book);
   return (
     <>
       <span
@@ -102,6 +115,9 @@ export function Library({
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(0);
+  const [gathering, setGathering] = useState<Gathering | null>(null);
+  const [landed, setLanded] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
   const touchX = useRef<number | null>(null);
   const shelfRef = useRef<HTMLElement>(null);
   const stylesRef = useRef<HTMLElement>(null);
@@ -114,6 +130,19 @@ export function Library({
     [matches.length],
   );
   const activeBook = matches[selected] || null;
+  useEffect(() => {
+    if (!landed) return;
+    const id = window.setTimeout(() => setLanded(0), 2600);
+    return () => window.clearTimeout(id);
+  }, [landed]);
+  const returnBook = useMemo(() => lastRead(books), [books]);
+  const activePlace = useMemo(
+    () =>
+      activeBook && activeBook.progress > 0
+        ? placeAt(buildDoc(activeBook.text), activeBook.progress)
+        : null,
+    [activeBook],
+  );
   const coverBook = books.find((b) => b.id === coverFor) || null;
   const turn = (delta: number) => {
     if (matches.length > 1) setSelected((i) => (i + delta + matches.length) % matches.length);
@@ -179,7 +208,13 @@ export function Library({
           </div>
         </header>
 
-        <section className="katha-hero rise-in">
+        {returnBook && !search.trim() && <ReturnCard book={returnBook} onOpen={onOpen} />}
+
+        <section
+          className={
+            "katha-hero rise-in" + (returnBook && !search.trim() ? " katha-hero--returning" : "")
+          }
+        >
           <span className="katha-overline">A READING SANCTUARY</span>
           <h1>
             Read by the light
@@ -259,6 +294,9 @@ export function Library({
             <p className="katha-shelf-caption">No books match that search.</p>
           )}
           <div
+            ref={stageRef}
+            data-landed={landed ? "" : undefined}
+            data-gathering={gathering ? "" : undefined}
             className="katha-cover-stage"
             role="region"
             aria-label="Swipe book shelf"
@@ -345,7 +383,8 @@ export function Library({
                 <>
                   <strong>{activeBook.title}</strong>
                   <span>
-                    {selected + 1} / {matches.length} · Swipe to browse · Tap to open
+                    {activePlace ? activePlace.percent + "% read · " : "Not started · "}
+                    {selected + 1} / {matches.length} · Swipe to browse
                   </span>
                 </>
               ) : (
@@ -367,7 +406,8 @@ export function Library({
           {activeBook && (
             <div className="katha-selected-actions">
               <button onClick={() => onOpen(activeBook)}>
-                <BookOpen size={16} /> Continue reading
+                <BookOpen size={16} />{" "}
+                {activeBook.progress > 0 ? "Continue reading" : "Start reading"}
               </button>
               <button onClick={() => setCoverFor(activeBook.id)}>
                 <ImagePlus size={16} /> Change cover
@@ -432,9 +472,46 @@ export function Library({
       {adding && (
         <AddSheet
           onClose={() => setAdding(false)}
-          onSave={async (title, text, cover) => {
+          onSave={async (title, text, cover, from) => {
+            // Persist first; the gathering only celebrates a save that really happened.
             await onSave(title, text, cover);
             setAdding(false);
+            setSearch("");
+            setSelected(0);
+            const reduce =
+              prefs.reduceMotion ||
+              (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+            if (reduce || !from) {
+              scrollTo(shelfRef.current);
+              setLanded(Date.now());
+              return;
+            }
+            setGathering({
+              words: text.trim().split(/\s+/).slice(0, 38),
+              title,
+              image: coverImageFor({ title, coverImage: cover }),
+              from,
+            });
+            window.setTimeout(() => scrollTo(shelfRef.current), 900);
+          }}
+        />
+      )}
+      {gathering && (
+        <GatherIntoBook
+          words={gathering.words}
+          title={gathering.title}
+          image={gathering.image}
+          from={gathering.from}
+          target={() => {
+            const card = stageRef.current?.querySelector<HTMLElement>(".katha-book-card--active");
+            const r = card?.getBoundingClientRect();
+            return r && r.width > 10 && r.top < window.innerHeight && r.bottom > 0
+              ? { x: r.x, y: r.y, width: r.width, height: r.height }
+              : null;
+          }}
+          onDone={() => {
+            setGathering(null);
+            setLanded(Date.now());
           }}
         />
       )}
@@ -453,14 +530,66 @@ export function Library({
   );
 }
 
+/** The first thing a returning reader sees: the book, the very sentence, and one way back in. */
+function ReturnCard({
+  book,
+  onOpen,
+}: {
+  book: Book;
+  onOpen: (b: Book, from?: HTMLElement | null) => void;
+}) {
+  const coverRef = useRef<HTMLSpanElement>(null);
+  const place = useMemo(() => placeAt(buildDoc(book.text), book.progress), [book]);
+  if (!place) return null;
+  return (
+    <section className="katha-return rise-in" aria-label="Pick up where you left off">
+      {/* Tapping the cover also resumes; the labelled button below is the accessible path. */}
+      <span
+        ref={coverRef}
+        className="katha-return__cover"
+        aria-hidden="true"
+        onClick={() => onOpen(book, coverRef.current)}
+      >
+        <CoverArt book={book} />
+      </span>
+      <div className="katha-return__body">
+        <span className="katha-overline">WELCOME BACK</span>
+        <h2>
+          <button className="katha-return__title" onClick={() => onOpen(book, coverRef.current)}>
+            {book.title}
+          </button>
+        </h2>
+        <blockquote lang={/[\u0900-\u097F]/.test(place.sentence) ? "sa" : undefined}>
+          {place.sentence}
+        </blockquote>
+        <div className="katha-return__meter" aria-hidden="true">
+          <span style={{ width: place.percent + "%" }} />
+        </div>
+        <div className="katha-return__row">
+          <span>{place.percent}% read</span>
+          <button className="katha-primary-action" onClick={() => onOpen(book, coverRef.current)}>
+            <BookOpen size={17} /> Resume reading <ArrowRight size={17} />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function AddSheet({
   onClose,
   onSave,
 }: {
   onClose: () => void;
-  onSave: (title: string, text: string, cover?: string) => Promise<void>;
+  onSave: (
+    title: string,
+    text: string,
+    cover: string | undefined,
+    from: Gathering["from"] | null,
+  ) => Promise<void>;
 }) {
   const [title, setTitle] = useState("");
+  const areaRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
   const [cover, setCover] = useState<string | undefined>();
   const [err, setErr] = useState<string | null>(null);
@@ -500,7 +629,13 @@ function AddSheet({
       return setErr("That text is too long (over 3 million characters). Try a shorter passage.");
     setBusy(true);
     try {
-      await onSave(title.trim() || text.trim().split(/\s+/).slice(0, 5).join(" "), text, cover);
+      const r = areaRef.current?.getBoundingClientRect();
+      await onSave(
+        title.trim() || text.trim().split(/\s+/).slice(0, 5).join(" "),
+        text,
+        cover,
+        r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null,
+      );
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not save on this device.");
       setBusy(false);
@@ -528,6 +663,7 @@ function AddSheet({
           className="katha-field katha-field--title"
         />
         <textarea
+          ref={areaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Paste a passage, a chapter, a verse…"
@@ -558,6 +694,9 @@ function AddSheet({
           </button>
         </div>
         <p className="katha-modal-note">TXT only · 3 MB limit · covers stay on this device</p>
+        <a className="katha-modal-link" href="/design/ocr">
+          Have a printed Sanskrit page? Preview how page scanning will work →
+        </a>
         {err && (
           <p role="alert" className="katha-form-error">
             {err}

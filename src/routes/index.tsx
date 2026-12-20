@@ -67,10 +67,10 @@ function App() {
     updateProgress(id, idx).catch(() => setError("Could not save reading progress."));
   }, []);
 
-  const openFromShelf = (book: Book) => {
+  const openFromShelf = (book: Book, from?: HTMLElement | null) => {
     if (opening) return;
     const prefersReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    const card = document.querySelector<HTMLElement>(".katha-book-card--active");
+    const card = from || document.querySelector<HTMLElement>(".katha-book-card--active");
     if (prefs.reduceMotion || prefersReduced || !card) {
       setOpen({ book, autoplay: false });
       return;

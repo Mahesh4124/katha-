@@ -1,0 +1,387 @@
+/* Page-scan journey (design preview). */
+.katha-scan {
+  position: relative;
+  z-index: 1;
+  max-width: 560px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: 18px 18px 40px;
+  color: #fff5e6;
+}
+.katha-scan__top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.katha-scan__top h1 {
+  font: 500 2rem/1.05 var(--font-display);
+  margin-top: 4px;
+}
+.katha-scan__honest {
+  margin: 12px 0 18px;
+  padding: 7px 12px;
+  width: fit-content;
+  border-radius: 999px;
+  border: 1px dashed rgba(249, 213, 158, 0.6);
+  font: 600 0.62rem var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f9d59e;
+  background: rgba(10, 10, 26, 0.5);
+}
+.katha-scan__choose > p {
+  font: 1.05rem/1.6 var(--font-read);
+  color: #efe2d8;
+  margin-bottom: 18px;
+}
+.katha-scan__source {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 16px;
+  margin-bottom: 10px;
+  border-radius: 20px;
+  border: 1px solid rgba(251, 223, 190, 0.45);
+  background: linear-gradient(140deg, rgba(36, 28, 56, 0.88), rgba(16, 16, 36, 0.8));
+  backdrop-filter: blur(12px);
+  color: #fff3df;
+}
+button.katha-scan__source {
+  box-shadow: 0 0 24px rgba(255, 196, 133, 0.22);
+}
+.katha-scan__source strong {
+  display: block;
+  font: 500 1.25rem var(--font-display);
+}
+.katha-scan__source small {
+  font: 0.78rem var(--font-ui);
+  color: #d9c8bc;
+}
+.katha-scan__source.is-later {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+/* The photographed page */
+.katha-scan__stage {
+  position: relative;
+}
+.katha-scan__page {
+  position: relative;
+  perspective: 900px;
+  margin: 0 auto 16px;
+  max-width: 420px;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.katha-scan__paper {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 20px 26px;
+  border-radius: 4px;
+  color: #2a1a10;
+  background:
+    radial-gradient(120% 90% at 30% 20%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(90% 80% at 80% 90%, rgba(120, 80, 40, 0.18), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(90, 60, 30, 0.025) 0 1px, transparent 1px 3px), #efe1c4;
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.55),
+    inset 0 0 40px rgba(110, 70, 30, 0.25);
+  animation: katha-page-arrive 1.4s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+@keyframes katha-page-arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(70px) rotateX(18deg) rotateZ(-6deg) scale(0.9);
+    filter: brightness(0.7) blur(2px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0) rotateX(6deg) rotateZ(-2.5deg) scale(1);
+    filter: brightness(0.9) blur(0.4px);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+.katha-scan__heading {
+  text-align: center;
+  font: 600 0.82rem var(--font-deva);
+  letter-spacing: 0.06em;
+  color: #7a4a26;
+  margin-bottom: 14px;
+}
+.katha-scan__print {
+  position: relative;
+  font: 500 1.28rem/1.9 var(--font-deva);
+  text-align: center;
+  filter: blur(0.25px);
+}
+.katha-scan__print.is-latn {
+  font: italic 400 0.98rem/1.8 var(--font-read);
+  margin-top: 6px;
+}
+.katha-scan__print span {
+  margin: 0 0.18em;
+  border-radius: 3px;
+  transition: background 0.4s;
+}
+.katha-scan__print span.is-looking {
+  background: rgba(230, 150, 50, 0.35);
+}
+/* A warm line of light reads the page. */
+.katha-scan__print.is-scanning::after {
+  content: "";
+  position: absolute;
+  inset: 8% -20px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 196, 110, 0) 10%,
+    rgba(255, 190, 100, 0.45) 50%,
+    rgba(255, 196, 110, 0) 90%,
+    transparent
+  );
+  mix-blend-mode: multiply;
+  animation: katha-read-sweep 1.1s ease-in-out both;
+}
+@keyframes katha-read-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.katha-scan__corners {
+  position: absolute;
+  inset: -8px;
+  pointer-events: none;
+  background:
+    linear-gradient(#f9d59e, #f9d59e) top left / 22px 2px no-repeat,
+    linear-gradient(#f9d59e, #f9d59e) top left / 2px 22px no-repeat,
+    linear-gradient(#f9d59e, #f9d59e) top right / 22px 2px no-repeat,
+    linear-gradient(#f9d59e, #f9d59e) top right / 2px 22px no-repeat,
+    linear-gradient(#f9d59e, #f9d59e) bottom left / 22px 2px no-repeat,
+    linear-gradient(#f9d59e, #f9d59e) bottom left / 2px 22px no-repeat,
+    linear-gradient(#f9d59e, #f9d59e) bottom right / 22px 2px no-repeat,
+    linear-gradient(#f9d59e, #f9d59e) bottom right / 2px 22px no-repeat;
+  animation: katha-corners 1.4s ease both;
+}
+@keyframes katha-corners {
+  0% {
+    opacity: 0;
+    inset: -40px;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.9;
+    inset: -8px;
+  }
+}
+.katha-scan[data-phase="review"] .katha-scan__page:not(.is-focus),
+.katha-scan[data-phase="done"] .katha-scan__page:not(.is-focus) {
+  transform: scale(0.82);
+  transform-origin: top center;
+  margin-bottom: -40px;
+}
+
+/* Recognised text */
+.katha-scan__text {
+  position: relative;
+  border-radius: 22px;
+  padding: 16px 18px 18px;
+  transition:
+    opacity 0.45s,
+    transform 0.45s;
+}
+.katha-scan__text.is-back {
+  opacity: 0.25;
+  transform: translateY(10px);
+}
+.katha-scan__text-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.katha-scan__text p {
+  font: 1.24rem/1.85 var(--font-deva);
+  color: var(--reader-text, #f6ead8);
+}
+.katha-scan__text p.is-latn {
+  font: italic 1rem/1.7 var(--font-read);
+}
+.katha-scan__word {
+  display: inline-block;
+  animation: katha-word-land 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+}
+@keyframes katha-word-land {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.katha-scan__word.is-doubt {
+  color: #ffd79a;
+  text-decoration: underline dotted rgba(255, 190, 100, 0.95);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  background: rgba(255, 190, 100, 0.08);
+  padding: 0 3px;
+}
+button.katha-scan__word.is-doubt {
+  cursor: pointer;
+  animation:
+    katha-word-land 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    katha-doubt-breathe 2.6s 0.8s ease-in-out infinite;
+}
+@keyframes katha-doubt-breathe {
+  50% {
+    background: rgba(255, 190, 100, 0.2);
+  }
+}
+.katha-scan__word.is-mended {
+  animation: katha-mended 1.2s ease both;
+}
+@keyframes katha-mended {
+  0% {
+    background: rgba(140, 220, 160, 0.4);
+  }
+  100% {
+    background: transparent;
+  }
+}
+.katha-scan__word.is-kept {
+  text-decoration: underline dotted rgba(255, 190, 100, 0.45);
+  text-underline-offset: 6px;
+}
+.katha-scan__toggle {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+.katha-scan__toggle button {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font: 600 0.72rem var(--font-ui);
+  color: var(--muted-foreground);
+}
+.katha-scan__toggle button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.katha-scan__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.katha-scan__actions .katha-primary-action {
+  min-height: 44px;
+  padding: 10px 18px;
+  font-size: 0.98rem;
+}
+.katha-scan__done {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font: 0.86rem/1.5 var(--font-ui);
+  color: #e9dccf;
+}
+.katha-scan__done strong {
+  display: block;
+  font: 500 1.1rem var(--font-display);
+  color: #fff3df;
+}
+.katha-scan__done .katha-ghost-button {
+  grid-column: 2;
+  justify-self: start;
+}
+
+/* Correction sheet */
+.katha-scan__sheet h2 {
+  font-family: var(--font-deva) !important;
+  font-size: 1.9rem !important;
+  color: #ffd79a;
+}
+.katha-scan__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font: 600 0.6rem var(--font-ui);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #f9d59e;
+}
+.katha-scan__crop {
+  position: relative;
+  height: 110px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(249, 213, 158, 0.5);
+  background: #efe1c4;
+  box-shadow: inset 0 0 20px rgba(80, 50, 20, 0.35);
+}
+.katha-scan__crop .is-clone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: none;
+  box-shadow: none;
+}
+.katha-scan__crop .is-clone .is-scanning::after,
+.katha-scan__crop .is-clone .katha-scan__beam {
+  display: none;
+}
+.katha-scan__alts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.katha-scan__alts button {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(249, 213, 158, 0.5);
+  font: 1.1rem var(--font-deva);
+  color: #fff3df;
+}
+.katha-scan__alts button.is-on {
+  background: #fff1dc;
+  color: #2a1a10;
+}
+
+.katha-scan[data-reduce] *,
+.katha-scan[data-reduce] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .katha-scan *,
+  .katha-scan *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

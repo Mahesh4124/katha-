@@ -100,3 +100,16 @@ export class Clock {
     this.started = true;
   }
 }
+
+/** Where a reader stopped: the sentence around a saved word index, and how far through. */
+export function placeAt(doc: Doc, index: number): { sentence: string; percent: number } | null {
+  const tok = doc.tokens[index];
+  if (!tok) return null;
+  const first = doc.sentenceStarts[tok.sentence] ?? tok.i;
+  const nextStart = doc.sentenceStarts[tok.sentence + 1] ?? doc.tokens.length;
+  const words = doc.tokens.slice(first, Math.min(nextStart, first + 40)).map((t) => t.text);
+  let sentence = words.join(" ");
+  if (nextStart - first > 40) sentence += " …";
+  const percent = doc.total > 0 ? Math.round((tok.start / doc.total) * 100) : 0;
+  return { sentence, percent: Math.max(1, Math.min(99, percent)) };
+}
